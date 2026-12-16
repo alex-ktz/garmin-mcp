@@ -1,0 +1,5 @@
+garmin_tokens.json
+.garmin_tokens/
+.env
+__pycache__/
+*.pyc

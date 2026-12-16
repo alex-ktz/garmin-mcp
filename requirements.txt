@@ -1,0 +1,4 @@
+garminconnect==0.3.22
+mcp==2.3.0
+uvicorn
+redis
