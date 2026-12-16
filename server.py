@@ -5,7 +5,9 @@ status, ...) to Claude as a remote MCP connector.
 
 Configuration (environment variables):
   GARMINTOKENS  Token JSON printed by login_local.py (required on first start).
-  MCP_SECRET    Long random string; the MCP endpoint is served at /<MCP_SECRET>/mcp.
+  SIGNING_KEY   Long random string used to sign OAuth tokens (see auth.py).
+  LOGIN_PASSWORD  Password you type when Claude connects ("Connexion au navigateur").
+  PUBLIC_URL    Public base URL (defaults to Render's RENDER_EXTERNAL_URL).
   REDIS_URL     Optional. If set, refreshed Garmin tokens are saved there so they
                 survive restarts (Render Key Value works).
   PORT          Port to listen on (Render sets this).
@@ -22,16 +24,19 @@ from typing import Any
 
 import uvicorn
 from garminconnect import Garmin
+from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
 from mcp.server.mcpserver import MCPServer
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 
+import auth
+
 log = logging.getLogger("garmin-mcp")
 logging.basicConfig(level=logging.INFO)
 
-SECRET = os.environ.get("MCP_SECRET", "")
-if len(SECRET) < 24:
-    raise SystemExit("MCP_SECRET must be set to a random string of at least 24 characters.")
+PUBLIC_URL = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
+if not PUBLIC_URL.startswith("http"):
+    raise SystemExit("Set PUBLIC_URL to the server's public https URL.")
 
 REDIS_KEY = "garmin:tokens"
 MAX_LIST = 60          # longer lists (per-minute samples etc.) are summarised
@@ -161,6 +166,15 @@ mcp = MCPServer(
         "Read-only access to the user's Garmin Connect data. Dates are YYYY-MM-DD; "
         "when omitted, tools use today (or the last 7 days for ranges). "
         "Distances are metres, durations seconds, speeds metres/second unless noted."
+    ),
+    auth_server_provider=auth.SingleUserProvider(PUBLIC_URL),
+    auth=AuthSettings(
+        issuer_url=PUBLIC_URL,
+        resource_server_url=f"{PUBLIC_URL}/mcp",
+        validate_token_resource=False,
+        client_registration_options=ClientRegistrationOptions(
+            enabled=True, valid_scopes=[auth.SCOPE], default_scopes=[auth.SCOPE]),
+        required_scopes=[auth.SCOPE],
     ),
 )
 
@@ -300,8 +314,18 @@ async def health(_: Request) -> PlainTextResponse:
     return PlainTextResponse("ok")
 
 
+@mcp.custom_route("/login", methods=["GET"], include_in_schema=False)
+async def login_get(request: Request):
+    return await auth.login_get(request)
+
+
+@mcp.custom_route("/login", methods=["POST"], include_in_schema=False)
+async def login_post(request: Request):
+    return await auth.login_post(request)
+
+
 app = mcp.streamable_http_app(
-    streamable_http_path=f"/{SECRET}/mcp",
+    streamable_http_path="/mcp",
     stateless_http=True,
     json_response=True,
     host="0.0.0.0",
@@ -309,5 +333,4 @@ app = mcp.streamable_http_app(
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8000")), log_level="info",
-                # keep the secret path out of access logs
-                access_log=False)
+                proxy_headers=True, forwarded_allow_ips="*")

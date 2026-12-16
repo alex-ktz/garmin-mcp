@@ -9,7 +9,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
-      - key: MCP_SECRET
+      - key: SIGNING_KEY
+        sync: false
+      - key: LOGIN_PASSWORD
         sync: false
       - key: GARMINTOKENS
         sync: false
