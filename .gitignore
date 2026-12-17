@@ -1,5 +1,15 @@
-garmin_tokens.json
+# secrets: never commit
+garmin_tokens*.json
 .garmin_tokens/
 .env
+.env.*
+*.secret
+*secrets*.txt
+
+# local environments / caches
+.venv/
+venv/
 __pycache__/
 *.pyc
+*.log
+.DS_Store
