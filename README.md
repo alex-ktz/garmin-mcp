@@ -19,7 +19,7 @@ Claude (web / phone)  ──►  this server (e.g. on Render)  ──►  Garmin
 - **Garmin login happens on your own computer** (`login_local.py`). Garmin often
   blocks logins from cloud servers, and this way your Garmin password and MFA code
   only ever go to Garmin. The script saves tokens to `garmin_tokens.json`.
-- **The server** (`server.py`) uses those tokens to call Garmin and exposes 20
+- **The server** (`server.py`) uses those tokens to call Garmin and exposes 21
   read-only tools to Claude. Garmin's short-lived token is refreshed automatically.
   Large per-minute data arrays are down-sampled before being returned.
 - **Access control** (`auth.py`): the server is its own single-user OAuth server.
@@ -35,7 +35,7 @@ Claude (web / phone)  ──►  this server (e.g. on Render)  ──►  Garmin
 ## Tools
 
 `daily_summary`, `recent_activities`, `activities_between`, `activity_detail`,
-`activity_splits`, `activity_hr_zones`, `sleep`, `sleep_scores_range`, `hrv`,
+`activity_splits`, `activity_track` (full per-second route: GPS, elevation, HR, pace, cadence, power), `activity_hr_zones`, `sleep`, `sleep_scores_range`, `hrv`,
 `body_battery`, `stress`, `heart_rate`, `daily_stats_range` (resting HR trend),
 `training_readiness`, `training_status`, `vo2max_and_fitness`, `race_predictions`,
 `endurance_score`, `personal_records`, `body_composition`.

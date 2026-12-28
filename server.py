@@ -111,8 +111,12 @@ def _persist_if_changed() -> None:
         _last_saved = current
 
 
-def call(fn_name: str, *args: Any, **kwargs: Any) -> str:
-    """Run a Garmin API method and return slimmed JSON text."""
+class GarminError(Exception):
+    pass
+
+
+def raw_call(fn_name: str, *args: Any, **kwargs: Any) -> Any:
+    """Run a Garmin API method and return its raw result (raises GarminError)."""
     global _client
     try:
         result = getattr(garmin(), fn_name)(*args, **kwargs)
@@ -125,8 +129,17 @@ def call(fn_name: str, *args: Any, **kwargs: Any) -> str:
             hint = " Garmin login expired: run login_local.py again and update GARMINTOKENS."
         elif "TooManyRequests" in name or "429" in str(e):
             hint = " Garmin is rate-limiting this server; try again later."
-        return f"Error from Garmin ({name}): {str(e)[:300]}{hint}"
+        raise GarminError(f"Error from Garmin ({name}): {str(e)[:300]}{hint}") from e
     _persist_if_changed()
+    return result
+
+
+def call(fn_name: str, *args: Any, **kwargs: Any) -> str:
+    """Run a Garmin API method and return slimmed JSON text."""
+    try:
+        result = raw_call(fn_name, *args, **kwargs)
+    except GarminError as e:
+        return str(e)
     text = json.dumps(_slim(result), default=str, ensure_ascii=False)
     if len(text) > MAX_CHARS:
         text = text[:MAX_CHARS] + ' ... [truncated: ask for a shorter date range]'
@@ -208,6 +221,113 @@ def activity_detail(activity_id: str) -> str:
 def activity_splits(activity_id: str) -> str:
     """Lap/split breakdown of one activity."""
     return call("get_activity_splits", activity_id)
+
+
+TRACK_MAX_CHARS = 300_000
+# Columns shown first, under short names; any other metric Garmin sends follows.
+TRACK_COLUMNS = {
+    "sumDistance": "dist_m",
+    "directLatitude": "lat",
+    "directLongitude": "lon",
+    "directElevation": "elev_m",
+    "directHeartRate": "hr",
+    "directSpeed": "speed_mps",
+    "directGradeAdjustedSpeed": "gap_speed_mps",
+    "directDoubleCadence": "cadence_spm",
+    "directPower": "power_w",
+}
+
+
+@mcp.tool()
+def activity_track(activity_id: str, max_points: int = 1000, include_gps: bool = True,
+                   all_metrics: bool = False) -> str:
+    """Full second-by-second track of one activity (the whole route, not per-km splits).
+
+    Returns a table: `columns` names each value in a `rows` entry (units in `units`):
+    t_s (seconds since start), distance, lat/lon, elevation, HR, speed, grade-adjusted
+    speed, cadence and power. all_metrics=True adds every other per-sample metric the
+    watch recorded (ground contact time, vertical oscillation, stride length, stamina,
+    Body Battery...). max_points (100-10000) is how many samples Garmin returns, evenly
+    spread over the activity (the watch records ~1 point/second). If the result is too
+    large the tool says which max_points fits. include_gps=False drops lat/lon.
+    """
+    n = max(100, min(int(max_points), 10_000))
+    try:
+        d = raw_call("get_activity_details", activity_id, maxchart=n, maxpoly=0)
+    except GarminError as e:
+        return str(e)
+
+    descriptors = d.get("metricDescriptors") or []
+    samples = d.get("activityDetailMetrics") or []
+    if not samples:
+        return json.dumps({"activity_id": activity_id, "note": "Garmin has no per-sample data for this activity."})
+
+    idx = {x["key"]: x["metricsIndex"] for x in descriptors
+           if isinstance(x.get("key"), str) and isinstance(x.get("metricsIndex"), int)}
+    units = {x["key"]: (x.get("unit") or {}).get("key") for x in descriptors if isinstance(x.get("key"), str)}
+
+    def present(key: str) -> bool:
+        i = idx[key]
+        return any(i < len(s.get("metrics") or []) and s["metrics"][i] is not None for s in samples)
+
+    skip = {"directTimestamp", "sumDuration", "sumElapsedDuration", "sumMovingDuration"}
+    if not include_gps:
+        skip |= {"directLatitude", "directLongitude"}
+    keys = [k for k in TRACK_COLUMNS if k in idx and k not in skip and present(k)]
+    if all_metrics:
+        keys += sorted(k for k in idx if k not in TRACK_COLUMNS and k not in skip
+                       and k != "directRunCadence" and present(k))
+
+    def rnd(key: str, v: Any) -> Any:
+        if not isinstance(v, float):
+            return v
+        if key in ("directLatitude", "directLongitude"):
+            return round(v, 6)
+        v = round(v, 2) if abs(v) < 100 else round(v, 1)
+        return int(v) if v.is_integer() else v
+
+    # Time axis: prefer elapsed duration, else wall-clock timestamps.
+    t_key = next((k for k in ("sumElapsedDuration", "sumDuration") if k in idx), None)
+    ts_i = idx.get("directTimestamp")
+    t0 = None
+    if ts_i is not None:
+        t0 = next((s["metrics"][ts_i] for s in samples
+                   if ts_i < len(s.get("metrics") or []) and s["metrics"][ts_i] is not None), None)
+
+    rows = []
+    for s in samples:
+        m = s.get("metrics") or []
+
+        def get(k: str) -> Any:
+            i = idx[k]
+            return m[i] if i < len(m) else None
+
+        if t_key and get(t_key) is not None:
+            t = round(get(t_key), 1)
+        elif t0 is not None and get("directTimestamp") is not None:
+            t = round((get("directTimestamp") - t0) / 1000, 1)
+        else:
+            t = None
+        if t is not None and float(t).is_integer():
+            t = int(t)
+        rows.append([t] + [rnd(k, get(k)) for k in keys])
+
+    columns = ["t_s"] + [TRACK_COLUMNS.get(k, k) for k in keys]
+    out = {
+        "activity_id": activity_id,
+        "start_time_utc": dt.datetime.fromtimestamp(t0 / 1000, dt.timezone.utc).isoformat() if t0 else None,
+        "samples_returned": len(rows),
+        "total_samples_recorded": d.get("totalMetricsCount"),
+        "units": {TRACK_COLUMNS.get(k, k): units.get(k) for k in keys},
+        "columns": columns,
+        "rows": rows,
+    }
+    text = json.dumps(out, separators=(",", ":"), default=str, ensure_ascii=False)
+    if len(text) > TRACK_MAX_CHARS:
+        return (f"Track too large ({len(text)} chars for {len(rows)} points). "
+                f"Retry with max_points around {int(len(rows) * TRACK_MAX_CHARS / len(text) * 0.9)}"
+                + (" or include_gps=False." if include_gps else "."))
+    return text
 
 
 @mcp.tool()
