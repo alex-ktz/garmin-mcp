@@ -42,8 +42,8 @@ Claude (web / phone)  ──►  this server (e.g. on Render)  ──►  Garmin
 
 ## Setup
 
-> Follow the [step-by-step installation guide](INSTALL.md) for full instructions, including
-> how to run it on a home server. The short version is below.
+> Follow the [step-by-step installation guide](INSTALL.md) for full instructions.
+> The short version is below.
 
 ### 1. Log in to Garmin locally
 

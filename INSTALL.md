@@ -8,7 +8,7 @@ GitHub (fork, clone).
 1. [Get the code](#1-get-the-code)
 2. [Get your Garmin token](#2-get-your-garmin-token)
 3. [Prepare the settings](#3-prepare-the-settings)
-4. [Run it on a server](#4-run-it-on-a-server): [Render (free)](#option-a-render-free-nothing-to-maintain) or [your own / home server](#option-b-your-own-server-or-a-home-server)
+4. [Run it on a server](#4-run-it-on-a-server): [Render (free)](#option-a-render-free-nothing-to-maintain) or [any other server](#option-b-any-other-server)
 5. [Connect Claude](#5-connect-claude)
 
 **You need**
@@ -51,7 +51,7 @@ the script saves a token that the server uses instead:
 Enter your email, password (nothing shows while you type) and MFA code if asked. This creates
 **`garmin_tokens.json`**.
 
-Do this on a computer at home, because Garmin often blocks logins from cloud servers.
+Do this on your own computer, because Garmin often blocks logins from cloud servers.
 
 > ⚠️ **Treat `garmin_tokens.json` like your Garmin password.** It is in `.gitignore`, so git
 > won't commit it. Don't share it.
@@ -79,13 +79,13 @@ python -c "import secrets; print(secrets.token_hex(32))"
 Claude connects from the internet, so the server needs a public **HTTPS address on the standard
 port (443)**. `localhost` or a local address like `192.168.x.x` won't work.
 
-| | A. Render | B. Your own / home server |
+| | A. Render | B. Any other server |
 |---|---|---|
-| Cost | Free plan | Free if you already have the machine |
+| Cost | Free plan | Depends on the server |
 | Setup | Easiest | A bit more work |
-| Speed | Sleeps after 15 min idle, then takes about a minute to wake | Always on |
-| Garmin token | Stored at Render | Stays on your machine |
-| Maintenance | None | Updates, power and internet are up to you |
+| Speed | Sleeps after 15 min idle, then takes about a minute to wake | No sleep, as long as the server stays on |
+| Garmin token | Stored at Render | Stored on your server |
+| Maintenance | None | Updates are up to you |
 
 ### Option A: Render (free, nothing to maintain)
 
@@ -98,9 +98,9 @@ port (443)**. `localhost` or a local address like `192.168.x.x` won't work.
 
 Go to [step 5](#5-connect-claude).
 
-### Option B: Your own server or a home server
+### Option B: Any other server
 
-An old laptop, a Raspberry Pi, a NAS or a VPS can all work. On any system it comes down to:
+On any system it comes down to:
 
 1. Install the project (step 1).
 2. Set the environment variables (step 3), including `PUBLIC_URL`.
@@ -112,9 +112,9 @@ Caddy or nginx with your own domain. Here is a full example for **Ubuntu/Debian 
 [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)**, which is free and needs
 no domain or router changes.
 
-**B1. Install the project on the server.** Do step 1 there, in your home folder. If creating the
-venv fails, run `sudo apt install python3-venv` first. Then run step 2 there too, or copy
-`garmin_tokens.json` into the project folder.
+**B1. Install the project on the server.** Do step 1 there. If creating the
+venv fails, run `sudo apt install python3-venv` first. Then copy
+`garmin_tokens.json` from your computer into the project folder.
 
 **B2. Get a public address.**
 
