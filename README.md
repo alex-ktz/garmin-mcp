@@ -42,6 +42,9 @@ Claude (web / phone)  ──►  this server (e.g. on Render)  ──►  Garmin
 
 ## Setup
 
+> **New to this?** Follow the [step-by-step installation guide](INSTALL.md).
+> The short version for experienced users is below.
+
 ### 1. Log in to Garmin locally
 
 ```bash
