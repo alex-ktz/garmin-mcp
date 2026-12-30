@@ -1,216 +1,224 @@
-# Installation guide (for beginners)
+# Installation guide
 
-This guide takes you from nothing to asking Claude *"How did I sleep this week?"*
-and getting an answer from your own Garmin data. You don't need to know how to code:
-you will copy and paste a few commands.
+Run your own copy of this server and ask Claude about your Garmin data.
 
-**What you will do**
+This guide assumes you already have Python, can use a terminal, and know the basics of
+GitHub (fork, clone).
 
-1. [Copy this project to your GitHub account](#step-1-copy-the-project)
-2. [Install Python on your computer](#step-2-install-python)
-3. [Log in to Garmin and get your token](#step-3-get-your-garmin-token)
-4. [Choose a password and create a signing key](#step-4-create-your-two-other-secrets)
-5. [Put the server online with Render](#step-5-put-the-server-online)
-6. [Connect Claude to it](#step-6-connect-claude)
+1. [Get the code](#1-get-the-code)
+2. [Get your Garmin token](#2-get-your-garmin-token)
+3. [Prepare the settings](#3-prepare-the-settings)
+4. [Run it on a server](#4-run-it-on-a-server): [Render (free)](#option-a-render-free-nothing-to-maintain) or [your own / home server](#option-b-your-own-server-or-a-home-server)
+5. [Connect Claude](#5-connect-claude)
 
-**What you need**
+**You need**
 
-- A Garmin Connect account with some data in it
-- A computer (Windows, Mac or Linux)
-- A free [GitHub](https://github.com) account
-- A free [Render](https://render.com) account (this is the server)
-- A [Claude](https://claude.ai) account. The Free plan works, but allows only one custom connector.
+- Python **3.12 or newer** (`python --version`)
+- A Garmin Connect account
+- A Claude account (the Free plan allows one custom connector)
+- Somewhere to run the server. **Render is optional**: any machine that can run Python and be
+  reached from the internet over HTTPS will do.
 
-## Words used in this guide
+## 1. Get the code
 
-| Word | Meaning |
-|---|---|
-| **MCP server** | A small program that gives Claude extra tools. Here: tools that read Garmin data. |
-| **Garmin token** | A long text that proves to Garmin that you are logged in. **This project uses it instead of an API key.** |
-| **Environment variable** | A setting you type into the server's website, so secrets never appear in the code. |
-| **Terminal** | The window where you type commands. Windows: open **PowerShell**. Mac: open **Terminal**. |
-
-> **Where do I get a Garmin API key?** You don't need one. You log in once on your own
-> computer with your normal Garmin account, and a script creates a token file for you (step 3).
-
----
-
-## Step 1: Copy the project
-
-1. Sign in to GitHub and open this project's page.
-2. Click **Fork** (top right), then **Create fork**. You now have your own copy.
-3. On **your copy**, click the green **Code** button, then **Download ZIP**.
-4. Unzip it somewhere easy to find, such as your Desktop.
-
-## Step 2: Install Python
-
-You need **Python 3.12 or newer**, from [python.org/downloads](https://www.python.org/downloads/).
-
-> **Windows:** if the installer shows a box about adding Python to **PATH**, tick it.
-
-Open a terminal and check that it works:
+Fork this repo (Render needs your own copy), then clone your fork:
 
 ```bash
-python --version
-```
-
-On Mac and Linux, type `python3 --version` instead. You should see `Python 3.12` or higher.
-
-## Step 3: Get your Garmin token
-
-**3.1. Go to the project folder.** In the terminal, type `cd` and a space, drag the unzipped
-folder (the one that contains `server.py`) into the window, and press Enter. It looks like this:
-
-```bash
-cd "C:\Users\you\Desktop\garmin-mcp-main"
-```
-
-**3.2. Install what the project needs, then start the Garmin login.** Run one line at a time.
-
-Windows (PowerShell):
-
-```powershell
+git clone https://github.com/<your-username>/garmin-mcp.git
+cd garmin-mcp
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python login_local.py
 ```
 
-Mac / Linux:
+Install the dependencies:
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python login_local.py
+.venv/bin/python -m pip install -r requirements.txt        # Mac / Linux
+.venv\Scripts\python -m pip install -r requirements.txt    # Windows
 ```
 
-**3.3. Answer the questions:** your Garmin email, your password, and the MFA code if Garmin
-sends you one. Nothing appears while you type the password. That is normal.
+On Mac and Linux, the first command may be `python3` instead of `python`.
 
-When it works, you see `Logged in as <your name>`, and there is a new file called
-**`garmin_tokens.json`** in the folder.
+## 2. Get your Garmin token
 
-> ⚠️ **This file works like your Garmin password.** Don't send it to anyone, and don't upload
-> it to GitHub. You will paste its contents in one place only: Render, in step 5.
-
-## Step 4: Create your two other secrets
-
-**`LOGIN_PASSWORD`**: invent a password of **at least 12 characters**. You will type it once,
-when you connect Claude. Don't reuse your Garmin password.
-
-**`SIGNING_KEY`**: a long random text that you never have to remember. Create it with:
-
-Windows:
-
-```powershell
-.venv\Scripts\python -c "import secrets; print(secrets.token_hex(32))"
-```
-
-Mac / Linux:
+**There is no Garmin API key to request.** You log in once with your normal Garmin account, and
+the script saves a token that the server uses instead:
 
 ```bash
-.venv/bin/python -c "import secrets; print(secrets.token_hex(32))"
+.venv/bin/python login_local.py        # Mac / Linux
+.venv\Scripts\python login_local.py    # Windows
 ```
 
-Save both in a password manager.
+Enter your email, password (nothing shows while you type) and MFA code if asked. This creates
+**`garmin_tokens.json`**.
 
-## Step 5: Put the server online
+Do this on a computer at home, because Garmin often blocks logins from cloud servers.
 
-Claude needs to reach your server over the internet. Render runs it for you, using the code in
-your GitHub copy. You don't upload any files yourself.
+> ⚠️ **Treat `garmin_tokens.json` like your Garmin password.** It is in `.gitignore`, so git
+> won't commit it. Don't share it.
 
-1. Sign in to the [Render Dashboard](https://dashboard.render.com).
-2. Click **New > Blueprint**.
-3. Connect your GitHub account if asked, then click **Connect** next to your copy of `garmin-mcp`.
-4. Give the Blueprint any name. Render reads the settings from the `render.yaml` file.
-5. Fill in the three secret values:
+## 3. Prepare the settings
 
-   | Name | What to paste |
-   |---|---|
-   | `GARMINTOKENS` | **Everything** inside `garmin_tokens.json` (see the tip below) |
-   | `LOGIN_PASSWORD` | The password you invented in step 4 |
-   | `SIGNING_KEY` | The random text from step 4 |
+The server reads its settings from environment variables, wherever you run it:
 
-6. Click **Deploy Blueprint** and wait for it to finish.
-
-> **Tip: copy the whole token file without opening it.**
-> Windows: `Get-Content garmin_tokens.json | Set-Clipboard`
-> Mac: `pbcopy < garmin_tokens.json`
-> Then paste into Render.
-
-If Render didn't ask for the values, open the service, click **Environment**, add the three
-variables there, and choose **Save and deploy**.
-
-**Check that it works.** Open your service in Render and copy its address, which looks like
-`https://garmin-mcp-xxxx.onrender.com`. Open it in your browser. You should see just:
-
-```
-ok
-```
-
-## Step 6: Connect Claude
-
-1. Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors) in a browser.
-2. Click **+ Add**, then **Add custom connector**.
-3. Enter your Render address **with `/mcp` at the end**, then click **Continue**:
-
-   ```
-   https://garmin-mcp-xxxx.onrender.com/mcp
-   ```
-
-4. Name it `Garmin`. For the sign-in method, choose **OAuth**. If you are asked which kind,
-   choose **Automatic registration (DCR)**. You don't need a client ID or secret.
-5. Click **Add**, then **Connect** if Claude shows that button.
-6. A page called **Garmin connector** opens. Type your `LOGIN_PASSWORD` and click **Allow**.
-
-> **Team and Enterprise plans:** an owner first adds the connector in
-> **Organization settings > Connectors**. You then click **Connect** on your own connectors page.
-
-**Try it.** In a new chat, click **+**, then **Connectors**, and make sure Garmin is on. Ask:
-
-- *How did I sleep last night?*
-- *Summarize my last 5 activities.*
-- *How has my resting heart rate changed this month?*
-
-🎉 That's it!
-
----
-
-## If something goes wrong
-
-| What you see | What to do |
+| Variable | Value |
 |---|---|
-| `python` is not recognized (Windows) | Reinstall Python with the PATH box ticked, then open a **new** terminal. |
-| `No such file or directory: requirements.txt` | You are in the wrong folder. Repeat step 3.1. |
-| `pip` can't find a matching `garminconnect` version | Your Python is too old. Install 3.12 or newer, delete the `.venv` folder, and repeat step 3.2. |
-| Garmin refuses the login or says "too many requests" | Check that you can log in on [connect.garmin.com](https://connect.garmin.com). Then wait a while before trying again. |
-| Render log: `SIGNING_KEY must be a random string...` | `SIGNING_KEY` is missing or shorter than 32 characters. |
-| Render log: `LOGIN_PASSWORD must be at least 12 characters` | Choose a longer password. |
-| Claude can't connect | Check that the address starts with `https://` and ends with `/mcp`. Open the address **without** `/mcp`, wait for `ok`, and try again. |
-| The first answer is slow | Normal on Render's free plan: the server sleeps after 15 minutes without use and takes about a minute to wake up. |
-| "This login link has expired" | Start again from **Connect** in Claude. The link lasts 15 minutes. |
+| `GARMINTOKENS` | The full contents of `garmin_tokens.json` |
+| `LOGIN_PASSWORD` | A password you invent, 12+ characters. You type it when connecting Claude. |
+| `SIGNING_KEY` | A long random string (command below) |
+| `PUBLIC_URL` | Your server's public `https://` address, without `/mcp`. **Not needed on Render.** |
+| `PORT` | Optional, default `8000`. **Not needed on Render.** |
+
+Generate the `SIGNING_KEY`:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+## 4. Run it on a server
+
+Claude connects from the internet, so the server needs a public **HTTPS address on the standard
+port (443)**. `localhost` or a local address like `192.168.x.x` won't work.
+
+| | A. Render | B. Your own / home server |
+|---|---|---|
+| Cost | Free plan | Free if you already have the machine |
+| Setup | Easiest | A bit more work |
+| Speed | Sleeps after 15 min idle, then takes about a minute to wake | Always on |
+| Garmin token | Stored at Render | Stays on your machine |
+| Maintenance | None | Updates, power and internet are up to you |
+
+### Option A: Render (free, nothing to maintain)
+
+1. In the [Render Dashboard](https://dashboard.render.com), click **New > Blueprint** and connect your fork.
+   The included `render.yaml` holds the build settings.
+2. Enter `GARMINTOKENS`, `LOGIN_PASSWORD` and `SIGNING_KEY`. If you aren't asked for them, add them
+   afterwards in the service's **Environment** page and choose **Save and deploy**.
+3. Click **Deploy Blueprint**.
+4. Copy the service's address (`https://garmin-mcp-xxxx.onrender.com`) and open it. You should see `ok`.
+
+Go to [step 5](#5-connect-claude).
+
+### Option B: Your own server or a home server
+
+An old laptop, a Raspberry Pi, a NAS or a VPS can all work. On any system it comes down to:
+
+1. Install the project (step 1).
+2. Set the environment variables (step 3), including `PUBLIC_URL`.
+3. Run `python server.py` and keep it running.
+4. Send a public HTTPS address to its port (8000).
+
+For number 4, use whatever you like: Tailscale Funnel, Cloudflare Tunnel, or a reverse proxy such as
+Caddy or nginx with your own domain. Here is a full example for **Ubuntu/Debian with
+[Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)**, which is free and needs
+no domain or router changes.
+
+**B1. Install the project on the server.** Do step 1 there, in your home folder. If creating the
+venv fails, run `sudo apt install python3-venv` first. Then run step 2 there too, or copy
+`garmin_tokens.json` into the project folder.
+
+**B2. Get a public address.**
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+sudo tailscale funnel --bg 8000
+tailscale funnel status
+```
+
+If Tailscale shows a link to turn on Funnel, open it and accept. The last command shows your address,
+like `https://myserver.my-tailnet.ts.net`. `--bg` keeps it active after a reboot.
+
+**B3. Create the `.env` file** in the project folder. Change the first two values, and don't use a
+`'` in the password:
+
+```bash
+cat > .env <<END
+PUBLIC_URL=https://myserver.my-tailnet.ts.net
+LOGIN_PASSWORD='your-password-here'
+PORT=8000
+SIGNING_KEY=$(python3 -c "import secrets; print(secrets.token_hex(32))")
+GARMINTOKENS='$(cat garmin_tokens.json)'
+END
+chmod 600 .env garmin_tokens.json
+```
+
+**B4. Test it.**
+
+```bash
+set -a; . ./.env; set +a
+.venv/bin/python server.py
+```
+
+Open your public address in a browser. You should see `ok`. Stop the server with **Ctrl+C**.
+
+**B5. Keep it running** after a crash or reboot, with systemd. Run this from the project folder:
+
+```bash
+sudo tee /etc/systemd/system/garmin-mcp.service > /dev/null <<END
+[Unit]
+Description=Garmin MCP server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=$USER
+WorkingDirectory=$PWD
+EnvironmentFile=$PWD/.env
+ExecStart=$PWD/.venv/bin/python server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+END
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now garmin-mcp
+```
+
+The path to the project folder must not contain spaces. Useful commands:
+
+```bash
+systemctl status garmin-mcp            # is it running?
+journalctl -u garmin-mcp -n 50         # last log lines
+sudo systemctl restart garmin-mcp      # after changing .env
+```
+
+## 5. Connect Claude
+
+1. Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors) and click
+   **+ Add > Add custom connector**. On Team and Enterprise plans, an owner adds it in
+   **Organization settings > Connectors**.
+2. Enter your public address **followed by `/mcp`**, for example `https://garmin-mcp-xxxx.onrender.com/mcp`.
+3. Sign-in method: **OAuth**, with **Automatic registration (DCR)** if asked. No client ID or secret is needed.
+4. Click **Add**, then **Connect** if shown. Enter your `LOGIN_PASSWORD` and click **Allow**.
+
+In a chat, check that the connector is on under **+ > Connectors**, then ask: *"How did I sleep this week?"*
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `pip` finds no matching `garminconnect` version | Use Python 3.12+, delete `.venv` and create it again. |
+| Garmin login refused or rate-limited | Check that you can log in on [connect.garmin.com](https://connect.garmin.com), then wait before retrying. |
+| The server stops at startup | Read the log. It names the setting that is missing or too short. |
+| The public address doesn't show `ok` | The server isn't running, or the tunnel/proxy doesn't point to its port. |
+| It shows `ok`, but Claude can't connect | The URL in Claude must end with `/mcp`, and `PUBLIC_URL` must match your real address exactly. |
+| The first answer is slow on Render | The free plan was asleep. Try again after a minute. |
 | "Too many wrong attempts" | Wait 15 minutes. |
-| "No Garmin tokens" | `GARMINTOKENS` is empty in Render. Repeat step 5. |
-| "Garmin login expired" | Run `login_local.py` again (step 3) and replace `GARMINTOKENS` in Render. |
+| "Garmin login expired" | Run `login_local.py` again, then update `GARMINTOKENS` and restart. If you use the optional `REDIS_URL`, also delete the `garmin:tokens` key, because it is read first. |
 
-To change a value later: Render > your service > **Environment** > edit > **Save and deploy**.
+## How the code works, and adding a tool
 
----
-
-## Optional: how the code works, and adding your own tool
-
-You don't need this part to use the connector.
-
-| File | What it does |
+| File | Role |
 |---|---|
-| `login_local.py` | Runs on **your computer**, once. Logs in to Garmin and saves the token. |
-| `server.py` | Runs on **the server**. Contains the tools Claude can use. |
-| `auth.py` | Runs on **the server**. Shows the password page and keeps strangers out. |
-| `requirements.txt` | The list of Python packages to install. |
-| `render.yaml` | Tells Render how to install and start the server. |
+| `login_local.py` | Run once by you. Logs in to Garmin and saves the token. |
+| `server.py` | The MCP server and its tools. |
+| `auth.py` | The password page and OAuth, so only you can connect. |
+| `render.yaml` | Used only by Render. |
 
-In an MCP server, each tool is a normal Python function with `@mcp.tool()` above it. Claude reads
-the text in `"""quotes"""` to decide when to use it. For example, to let Claude see how much water
-you logged, add this to `server.py`, next to the other tools:
+A tool is a Python function with `@mcp.tool()` above it. Claude reads the docstring to decide when to
+use it. For example, add this next to the other tools in `server.py`:
 
 ```python
 @mcp.tool()
@@ -219,32 +227,6 @@ def hydration(date: str | None = None) -> str:
     return call("get_hydration_data", _day(date))
 ```
 
-- `call(...)` runs a function from the
-  [`garminconnect`](https://github.com/cyberjunky/python-garminconnect) library, which has many more.
-- `_day(date)` uses today when no date is given.
-
-You can edit `server.py` directly on GitHub (pencil icon, then **Commit changes**). Render should
-then redeploy by itself. If Claude doesn't see the new tool, disconnect and reconnect the connector.
-
-### Test the server on your computer
-
-This only checks that the server starts. Claude can't connect to it, because it isn't on the internet.
-
-Windows (PowerShell):
-
-```powershell
-$env:PUBLIC_URL = "https://example.com"
-$env:LOGIN_PASSWORD = "a-test-password"
-$env:SIGNING_KEY = "0123456789abcdef0123456789abcdef"
-.venv\Scripts\python server.py
-```
-
-Mac / Linux:
-
-```bash
-PUBLIC_URL="https://example.com" LOGIN_PASSWORD="a-test-password" \
-SIGNING_KEY="0123456789abcdef0123456789abcdef" .venv/bin/python server.py
-```
-
-Open <http://localhost:8000>. You should see `ok`. Press **Ctrl+C** to stop. These are test
-values: never use them on the real server.
+`call()` runs any read method of the [`garminconnect`](https://github.com/cyberjunky/python-garminconnect)
+library. Push the change to redeploy on Render, or on your own server run `git pull` and restart the
+service. If Claude doesn't show the new tool, disconnect and reconnect the connector.
