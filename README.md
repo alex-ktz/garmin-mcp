@@ -42,6 +42,9 @@ Claude (web / phone)  ──►  this server (e.g. on Render)  ──►  Garmin
 
 ## Setup
 
+> Follow the [step-by-step installation guide](INSTALL.md) for full instructions.
+> The short version is below.
+
 ### 1. Log in to Garmin locally
 
 ```bash
@@ -54,6 +57,8 @@ Enter your Garmin email, password and MFA code. This creates `garmin_tokens.json
 (git-ignored). **Treat it like your password.**
 
 ### 2. Deploy (Render example)
+
+Render is optional: any server that runs Python and has a public HTTPS address works.
 
 Fork this repo, then in Render: **New → Blueprint** → select the repo
 (`render.yaml` is included). Set these environment variables:
